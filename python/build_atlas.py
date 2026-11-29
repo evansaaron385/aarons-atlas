@@ -161,7 +161,23 @@ def create_web_image(source: Path, destination: Path) -> dict[str, Any]:
 def title_from_stem(stem: str) -> str:
     cleaned = re.sub(r"^(img|dsc)[-_ ]*\d+$", "New Photograph", stem, flags=re.IGNORECASE)
     cleaned = re.sub(r"[-_]+", " ", cleaned).strip()
-    return cleaned.title() or "New Photograph"
+    titled = cleaned.title() or "New Photograph"
+    # str.title() lowercases the rest of an acronym, so "gis" would become "Gis".
+    return re.sub(r"\bGis\b", "GIS", titled)
+
+
+def neutral_location(value: str, has_location: bool) -> str:
+    text = (value or "").strip()
+    if not text or text.casefold() in {"gps location", "location needed"}:
+        return "Coordinates recorded" if has_location else "Location unavailable"
+    return text
+
+
+def neutral_caption(value: str) -> str:
+    text = (value or "").strip()
+    if not text or text.casefold() in {"caption coming soon.", "caption coming soon"}:
+        return "No description available."
+    return text
 
 
 def optional_float(value: str, fallback: float | None) -> float | None:
@@ -194,8 +210,15 @@ def apply_saved_details(photos: list[dict[str, Any]], overrides: dict[str, dict[
         before = json.dumps(photo, sort_keys=True)
         for field in ("title", "location", "category", "caption"):
             value = override.get(field, "").strip()
-            if value:
-                photo[field] = value
+            if not value:
+                continue
+            if field == "title":
+                value = re.sub(r"\bGis\b", "GIS", value)
+            elif field == "location":
+                value = neutral_location(value, photo.get("lat") is not None and photo.get("lng") is not None)
+            elif field == "caption":
+                value = neutral_caption(value)
+            photo[field] = value
 
         lat = optional_float(override.get("lat", ""), photo.get("lat"))
         lng = optional_float(override.get("lng", ""), photo.get("lng"))
@@ -243,8 +266,8 @@ def main() -> int:
         has_location = lat is not None and lng is not None
 
         photo = {
-            "title": override.get("title", "").strip() or title_from_stem(source.stem),
-            "location": override.get("location", "").strip() or ("GPS location" if has_location else "Location needed"),
+            "title": re.sub(r"\bGis\b", "GIS", override.get("title", "").strip()) or title_from_stem(source.stem),
+            "location": neutral_location(override.get("location", ""), has_location),
             "lat": lat,
             "lng": lng,
             "locationAccuracy": "GPS" if metadata["lat"] is not None else ("manual" if has_location else "missing"),
@@ -253,7 +276,7 @@ def main() -> int:
             "date": metadata["date"],
             "camera": metadata["camera"],
             "lens": metadata["lens"],
-            "caption": override.get("caption", "").strip() or "Caption coming soon.",
+            "caption": neutral_caption(override.get("caption", "")),
             "sourceFile": source.name,
             "importId": fingerprint,
         }
