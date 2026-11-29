@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="AE">
+  <rect width="64" height="64" rx="12" fill="#071b2e"/>
+  <rect x="3.5" y="3.5" width="57" height="57" rx="9" fill="none" stroke="#d9bc8b" stroke-width="2"/>
+  <text x="32" y="41" text-anchor="middle" font-family="Georgia, 'Liberation Serif', serif" font-size="26" font-weight="700" fill="#d9bc8b">AE</text>
+</svg>
